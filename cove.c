@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <ctype.h>
+#include <stdlib.h>
 
 const char *POSTFIX = ".cove";
 
@@ -14,7 +15,7 @@ const char *POSTFIX = ".cove";
  * @param new_filename A pointer to a buffer 
  * that will contain the new filename without the postfix
  * 
- * @return A boolean (true / false) on whether the filename ends with the postfix
+ * @return Whether the filename ends with the postfix (true / false)
  */
 bool endswith(const char *filename, const char *postfix, char* new_filename) {
     if (!filename || !postfix) return false;
@@ -30,14 +31,14 @@ bool endswith(const char *filename, const char *postfix, char* new_filename) {
     const char *start = filename + filename_len - postfix_len;
 
     // loop until see that its not the same
-    size_t i;
-    for (i = 0; i < postfix_len; i++) {
+    for (size_t i = 0; i < postfix_len; i++) {
         if (tolower((unsigned char)start[i]) != tolower((unsigned char)postfix[i])) {
             return false;
         }
     }
 
     size_t no_ext_len = filename_len - postfix_len;
+    size_t i;
     for (i = 0; i < no_ext_len; i++) {
         new_filename[i] = filename[i];
     }
@@ -46,6 +47,95 @@ bool endswith(const char *filename, const char *postfix, char* new_filename) {
     new_filename[i + 2] = '\0';
 
     return true;
+}
+/**
+ * @brief Gets the file size from a file
+ * 
+ * @param in_file The opened file (using "rb")
+ * @return The file size in bytes
+ */
+long get_file_size(FILE *in_file) {
+    // move the file pointer to the end
+    if (fseek(in_file, 0, SEEK_END) != 0) {
+        return -1;
+    }
+
+    // get the current byte offset
+    long size = ftell(in_file);
+
+    // reset the file cursor
+    rewind(in_file);
+
+    return size;
+}
+
+int process_file(const char *in_filename, const char *out_filename) {
+    // TODO: need 5 things:
+
+    // 1) ---- open the files ----
+
+    // open the input file
+    FILE *in_file = fopen(in_filename, "rb");
+    if (in_file == NULL) {
+        perror("Error opening file");
+        return 1;
+    }
+    
+    // create the output C file
+    FILE *out_file = fopen(out_filename, "w");
+    if (out_file == NULL) {
+        fclose(in_file);
+        perror("Error creating C file");
+        return 1;
+    }
+
+    // 2) ---- read input file ----
+
+    // get length
+    long file_len = get_file_size(in_file);
+    if (file_len == -1) {
+        perror("Error fseek failed");
+        fclose(in_file);
+        fclose(out_file);
+        return 1;
+    }
+
+    // read input file
+    char *contents = (char *)malloc(file_len + 1);
+    if (contents == NULL) {
+        perror("Error malloc failed");
+        fclose(in_file);
+        fclose(out_file);
+        return 1;
+    }
+
+    size_t bytes_read = fread(contents, 1, file_len, in_file);
+    if (bytes_read < (size_t)file_len) {
+        if (ferror(in_file)) {
+            perror("Error reading file received");
+            fclose(in_file);
+            fclose(out_file);
+            free(contents);
+            return 1;
+        }
+    }
+    contents[bytes_read] = '\0';
+
+    // print the in file just in case
+    printf("File contents:\n%s", contents);
+
+    // 3) ---- rewrite it in C to the output file ----
+
+    // for now hardcode 'printf("hello world");'
+    fprintf(out_file, "#include <stdio.h>\nprintf(\"hello world\");");
+
+    // 4) somehow use gcc to compile it to .exe (source code)
+
+    // 5) ---- cleanup ----
+    fclose(in_file);
+    fclose(out_file);
+    free(contents);
+    return 0;
 }
 
 int main(int argc, char const *argv[]) {
@@ -64,30 +154,7 @@ int main(int argc, char const *argv[]) {
         return 1;
     }
 
-    FILE *in_file = fopen(filename, "r"); // open the file given
-    if (in_file == NULL) { // could not open file
-        perror("Error opening file");
-        return 1;
-    }
-    
-    // TODO: process file
+    int exit_code = process_file(filename, new_filename);
 
-    // create a new
-    FILE *out_file = fopen(new_filename, "w");
-    if (out_file == NULL) {
-        fclose(in_file);
-        perror("Error creating C file");
-        return 1;
-    }
-    
-    fprintf(out_file, "hello world");
-
-    // read and print file just in case
-    for (int i = fgetc(in_file); i != EOF; i = fgetc(in_file)) {
-        putchar(i);
-    }
-
-    fclose(in_file);
-    fclose(out_file);
-    return 0;
+    return exit_code;
 }
