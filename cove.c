@@ -42,9 +42,6 @@ bool endswith(const char *filename, const char *postfix, char* new_filename) {
     for (i = 0; i < no_ext_len; i++) {
         new_filename[i] = filename[i];
     }
-    // new_filename[i] = '.';
-    // new_filename[i + 1] = 'c';
-    // new_filename[i + 2] = '\0';
     new_filename[i] = '\0';
 
     return true;
