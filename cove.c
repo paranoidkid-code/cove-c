@@ -42,9 +42,10 @@ bool endswith(const char *filename, const char *postfix, char* new_filename) {
     for (i = 0; i < no_ext_len; i++) {
         new_filename[i] = filename[i];
     }
-    new_filename[i] = '.';
-    new_filename[i + 1] = 'c';
-    new_filename[i + 2] = '\0';
+    // new_filename[i] = '.';
+    // new_filename[i + 1] = 'c';
+    // new_filename[i + 2] = '\0';
+    new_filename[i] = '\0';
 
     return true;
 }
@@ -69,6 +70,36 @@ long get_file_size(FILE *in_file) {
     return size;
 }
 
+int compile_gcc(const char *out_filename) {
+    // get string length
+    int buffer_len = 2 * strlen(out_filename) + strlen("gcc -O3 .c -o ") + 1;
+    char buffer[buffer_len];
+    
+    // put string into buffer
+    snprintf(buffer, sizeof(buffer), "gcc -O3 %s.c -o %s", out_filename, out_filename);
+
+    // run gcc compile command
+    int status = system(buffer);
+
+    // check if the terminal failed to execute
+    if (status == -1) {
+        perror("Failed to execute shell");
+        return 1;
+    } // check if gcc failed to execute
+    else if (status != 0) {
+        printf("Compilation failed with code %d\n", status);
+        return 1;
+    }
+
+    printf("Compilation successful");
+    return 0;
+}
+
+void write_c(FILE *out_file, char *contents) {
+    // for now hardcode 'printf("hello world");'
+    fprintf(out_file, "#include <stdio.h>\nint main() {\nprintf(\"hello world\");\n}");
+}
+
 int process_file(const char *in_filename, const char *out_filename) {
     // TODO: need 5 things:
 
@@ -82,7 +113,9 @@ int process_file(const char *in_filename, const char *out_filename) {
     }
     
     // create the output C file
-    FILE *out_file = fopen(out_filename, "w");
+    char c_out_filename[strlen(out_filename) + 3];
+    sprintf(c_out_filename, "%s.c", out_filename);
+    FILE *out_file = fopen(c_out_filename, "w");
     if (out_file == NULL) {
         fclose(in_file);
         perror("Error creating C file");
@@ -122,19 +155,18 @@ int process_file(const char *in_filename, const char *out_filename) {
     contents[bytes_read] = '\0';
 
     // print the in file just in case
-    printf("File contents:\n%s", contents);
-
+    printf("File contents:\n%s\n", contents);
+    
     // 3) ---- rewrite it in C to the output file ----
+    write_c(out_file, contents);
 
-    // for now hardcode 'printf("hello world");'
-    fprintf(out_file, "#include <stdio.h>\nprintf(\"hello world\");");
-
-    // 4) somehow use gcc to compile it to .exe (source code)
-
-    // 5) ---- cleanup ----
+    // 4) ---- cleanup ----
     fclose(in_file);
     fclose(out_file);
     free(contents);
+
+    // 5) ---- compile ----
+    compile_gcc(out_filename);
     return 0;
 }
 

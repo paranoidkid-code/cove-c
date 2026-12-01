@@ -54,5 +54,8 @@ dkms.conf
 # debug information files
 *.dwo
 
-# testing file
+# testing files
 test.cove
+test.c
+test.exe
+cove.exe
